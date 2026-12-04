@@ -55,3 +55,6 @@ node_modules/
 npm-debug.log*
 .sass-cache/
 app/static/css/style.css.map
+
+# Importer runtime state (jobs, staging, cached set JSON, library state)
+/data/

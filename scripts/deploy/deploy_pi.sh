@@ -24,15 +24,20 @@ EXCLUDES=(
   --exclude node_modules
   --exclude /images
   --exclude /cards_json
+  --exclude /data
   --exclude raw_cards
   --exclude AtomicCards.json
   --exclude .git
   --exclude .DS_Store
 )
 
+# When the Pi runs its own set imports, its library is the source of truth:
+# deploy with --protect-library so rsync --delete can't wipe Pi-side additions.
+PROTECT_LIBRARY=0
+
 usage() {
   cat <<'EOF'
-Usage: scripts/deploy_pi.sh [--target <host>] [--dry-run]
+Usage: scripts/deploy_pi.sh [--target <host>] [--dry-run] [--protect-library]
 
 Environment overrides:
   PI_USER=<user>           Default: pi
@@ -56,6 +61,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --dry-run)
       DRY_RUN=1
+      shift
+      ;;
+    --protect-library)
+      PROTECT_LIBRARY=1
       shift
       ;;
     -h|--help)
@@ -113,6 +122,10 @@ fi
 echo "Deploy target: ${PI_USER}@${TARGET}:${PI_DEST}"
 
 RSYNC_FLAGS=(-av --delete)
+if [[ "$PROTECT_LIBRARY" -eq 1 ]]; then
+  EXCLUDES+=(--exclude /images_dithered --exclude /app/data --exclude /deck_lists)
+  echo "Library protected: images_dithered/, app/data/ and deck_lists/ untouched on Pi"
+fi
 if [[ "$DRY_RUN" -eq 1 ]]; then
   RSYNC_FLAGS+=(--dry-run)
   echo "Running in dry-run mode"
