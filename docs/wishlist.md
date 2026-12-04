@@ -1,4 +1,4 @@
-# Wishtlist
+# Wishlist
 
 Everything I (probably) want to add in the near future.
 

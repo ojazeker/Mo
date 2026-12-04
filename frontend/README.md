@@ -9,7 +9,7 @@ Requires the Flask API running on port 8000 (`./run.sh` from the repo root):
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev        # Vite dev server on http://localhost:5173
 ```
 

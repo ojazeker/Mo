@@ -1,8 +1,14 @@
 # Mo v2 — Current State Audit (Phase 0)
 
-Audited on branch `v2`, December 2026. This documents the system as it exists
-before any v2 changes. See [v2-import-workflow.md](v2-import-workflow.md) for
-the set-import trace and the imports-location recommendation.
+**Historical Phase 0 snapshot**, audited on branch `v2` in December 2026,
+before implementation. References to the legacy JS frontend, templates and
+old commands below describe that baseline; those frontend files have since
+been removed. This is not a current setup guide.
+
+For current instructions, see [develop.md](develop.md), [deploy.md](deploy.md)
+and [v2-importer.md](v2-importer.md). The companion
+[v2-import-workflow.md](v2-import-workflow.md) records the original import
+trace, measurements and recommendation.
 
 ## 1. Stack overview
 
@@ -86,7 +92,7 @@ land, planeswalker, battle. The UI only shows types that have images on disk.
 
 ## 5. Frontend
 
-- Entry: [js/main.js](../js/main.js) imports 10 modules and instantiates `Mo`
+- Entry: `js/main.js` (since removed) imports 10 modules and instantiates `Mo`
   on DOMContentLoaded. Modules: core, ui-helpers, momir, stonehewer, jhoira,
   tokens, card-search, decklist, top8, stats (~1.1k lines total).
 - Each feature is a "window" snippet in `app/templates/snippets/` paired with

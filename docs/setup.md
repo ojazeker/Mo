@@ -1,6 +1,9 @@
 # Initial Setup
 
-This guide takes you from a fresh clone to a running local app with card images. The Python pipeline runs on **Mac, Linux, or Windows**. The shell scripts (`run.sh`, `deploy_pi.sh`) require Mac/Linux — Windows users should use [WSL](https://learn.microsoft.com/en-us/windows/wsl/).
+This guide covers a fresh Pi and the optional desktop full-library build.
+For routine set additions, use Mo Admin on the Pi instead of rebuilding the
+library. The desktop Python pipeline runs on **Mac, Linux, or Windows**;
+shell scripts require Mac/Linux or [WSL](https://learn.microsoft.com/en-us/windows/wsl/).
 
 ---
 
@@ -19,14 +22,28 @@ Before writing, click the **gear icon** (or "Edit Settings") to pre-configure:
 | SSH | Enable (password auth) |
 | Username | your choice (e.g. `pi`) |
 | Password | your choice |
-| WiFi | your home network (optional, can be set up later) |
+| WiFi | your home network (recommended for initial headless setup) |
 
-Write the image, insert the SD card into the Pi, and power it on. After ~30 seconds it should be reachable at `mo.local`.
-We will be communicating with the Pi over SSH from here on.
+Write the image, insert the SD card into the Pi, and power it on. Allow a few
+minutes on first boot. With home Wi-Fi configured and your computer on the
+same network, it should become reachable at `mo.local`. A fresh OS image does
+not yet have Mo's hotspot configured.
+
+## 2. Install Mo on the Pi (recommended)
+
+Follow [One-time Pi Setup](deploy.md#one-time-pi-setup) to clone the project,
+create the Pi's Python environment, install services and set the admin
+password. Open `http://mo.local/admin`, log in, select a set and click Import.
+The Pi downloads and dithers it; no AtomicCards download or Node installation
+is needed on the Pi.
+
+The remaining sections describe an **optional desktop setup and full-library
+build**. Skip them if you only want to import individual sets through Admin.
+Full rebuilds can exceed the Pi's RAM and should stay on a desktop.
 
 ---
 
-## 3. Clone and create the Python environment to your mac/pc
+## 3. Clone and create the desktop Python environment
 
 ```bash
 git clone https://github.com/ojazeker/Mo.git
@@ -44,7 +61,7 @@ pip install -r requirements.txt
 
 ---
 
-## 3. Install frontend dependencies
+### Install frontend dependencies
 
 ```bash
 npm ci --prefix frontend
@@ -58,7 +75,9 @@ Flask serves it at `/`, with Mo Admin at `/admin`.
 
 ## 4. Download AtomicCards.json
 
-This is the master card database from [MTGJSON](https://mtgjson.com/downloads/all-files/). It's the source for all card data — everything else is built from it.
+This is the master card database from [MTGJSON](https://mtgjson.com/downloads/all-files/),
+used for desktop full-library builds. Incremental Admin imports use smaller
+per-set files instead.
 
 Download **AtomicCards.json** and place it at:
 
@@ -102,7 +121,8 @@ python3 scripts/build/extract_cards.py --type creature
 
 ## 7. Download images from Scryfall
 
-Using the JSON files from step 5, this fetches card images from Scryfall — always the oldest paper printing.
+Using the JSON files from step 6, this fetches card images from Scryfall,
+preferring the oldest eligible paper printing when available.
 This will take a while and you should be seeing what images its trying to pull. Grab a coffee and wait.
 
 ```bash
@@ -128,7 +148,7 @@ The thermal printer needs monochrome BMP files. This converts the downloaded JPG
 python3 scripts/build/dither_for_printer.py images/creature/ images_dithered/creature/
 
 # Or all types at once:
-for type in creature instant sorcery artifact enchantment land planeswalker; do
+for type in creature instant sorcery artifact enchantment land planeswalker battle; do
   python3 scripts/build/dither_for_printer.py images/$type/ images_dithered/$type/
 done
 ```
@@ -137,7 +157,9 @@ done
 
 ## 9. Build the card text index
 
-Using the AtomicCards.json as a card index is no bueno, it's far too large for the Pi to handle, se we will make our own index to show card text and other information we need. TheThis should result in a file thats roughly 10mb vs 150mb.
+AtomicCards.json is too large to load directly on the Pi. This desktop step
+builds a compact index for card text and search (roughly 10 MB in the audited
+library, rather than the full upstream database).
 
 It's used by the in-app card search:
 
@@ -195,3 +217,7 @@ python3 scripts/build/dither_avatars.py
 - [develop.md](develop.md) — working on the frontend and Flask app
 - [update.md](update.md) — adding new sets, re-running parts of the pipeline
 - [deploy.md](deploy.md) — getting it all running on the Pi
+
+Publishing a desktop-built library requires `--publish-library`; normal
+deployments deliberately leave the Pi's library untouched. Back up the Pi
+before replacing a library that contains Pi-side imports.

@@ -4,8 +4,8 @@ _Last updated Apr 20, 2026_
 
 | ID | Component | Notes | Part used | Verdict |
 |---|---|---|---|---|
-| 01 | 58mm Thermal Printer | Pick one with TTL support. Many options available, mostly from China. | GOOJPRT QR204 
-| 02 | Raspberry Pi Zero W2 | 512MB RAM, runs great. Card data needs to be optimised — you cannot scan massive database files on it. | Pi Zero W2 
+| 01 | 58mm Thermal Printer | The current setup uses USB ESC/POS printing; choose a compatible printer. | GOOJPRT QR204 | |
+| 02 | Raspberry Pi Zero 2 W | 512MB RAM. Routine imports use per-set files; full AtomicCards index rebuilds stay on a desktop. | Pi Zero 2 W | |
 | 03 | PD Trigger | Use one where the voltage can be locked. Many triggers support multiple outputs. 
 | 04 | Buck Down Converter | Fixed 5A converter — overkill for this project, form factor can be smaller. 
 | 05 | Power Bank | Must support PD. Use a powerful one (65W recommended). | Belkin BoostCharge Pro 20k 

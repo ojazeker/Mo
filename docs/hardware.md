@@ -38,6 +38,8 @@ The printer connects to the Pi via USB (Mini USB → Micro USB). USB is much fas
 - Switch **closed to GND** (LOW) → home WiFi mode
 
 **LED:** lights up when connected to home WiFi, off in hotspot mode.
+Home mode requires a saved Wi-Fi profile; otherwise the Pi falls back to its
+hotspot. See [Wi-Fi setup and recovery](deploy.md#network-modes).
 
 ---
 

@@ -4,7 +4,7 @@
 
 Mo is a Raspberry Pi thermal printer solution for Magic: The Gathering.  
 Get a random momir creature, print cards, decks, tokens, anything really! 
-Runs fully offline.
+Browsing and printing work offline once the library is installed.
 
 This started as a Momir Basic printer, but right now it has functionality way beyond that.
 
@@ -16,20 +16,26 @@ This started as a Momir Basic printer, but right now it has functionality way be
 - System 7 inspired web interface with numpad and token/card search windows
 - Decklist window to print multiple cards at once, deck-preview window to review before print
 - MTGTOP8 scraper to pull top 8 decks in various formats
-- Completely offline at runtime — all images and databases are stored on the pi
+- Offline browsing and printing — images and databases are stored on the Pi; importing sets needs internet
 - Dithered images optimised for thermal printing
 - Switch for hotspot/network mode (handy when away from home)
-- The scripts always try to pull the first printing of a card
+- Desktop library tools prefer first printings; incremental imports reuse existing card images
 - Webapp support for bookmarking without an adress bar on mobile devices
 - Double-sided cards get printed as one continuous image
 - Vue frontend at `http://mo.local/`, with set imports and Wi-Fi setup at `/admin`
 
 ## How it works
 
-The project has two distinct stages:
+The project has two maintenance workflows:
 
-**Build (on your Mac/Pc)** — pull card data from Scryfall, dither images, build databases, test the app locally.  
-**Runtime (on the Pi)** — serve the Flask app on boot, handle printer output.
+**Routine imports (on the Pi)** — open `http://mo.local/admin`, select a set,
+and the Pi downloads, dithers, validates and adds the cards and tokens. Connect
+the Pi to home Wi-Fi for downloads; afterward, browsing and printing work in
+hotspot mode without internet.
+
+**Development and full rebuilds (on your Mac/PC)** — build the Vue frontend or
+rebuild a complete library with the desktop tools. Normal deployments preserve
+the Pi's library; `--publish-library` explicitly replaces it.
 
 ## Project Structure
 
@@ -41,7 +47,7 @@ Mo/
 │   ├── helpers.py                # Shared helpers
 │   ├── printer.py                # ESC/POS thermal printer driver
 │   ├── netswitch.py              # GPIO switch reader — called by systemd at boot
-│   ├── run.sh                    # Pi startup script
+│   ├── importer/                 # Incremental imports, validation and persistent jobs
 │   ├── data/                     # Built by pipeline (gitignored)
 │   │   ├── card_text_index.json
 │   │   └── token_data.json
@@ -61,6 +67,7 @@ Mo/
 ├── sass/                         # Shared Sass styles bundled by Vite
 ├── cards_json/                   # MTGJSON source files (gitignored)
 ├── deck_lists/                   # Fetched decklists (gitignored)
+├── data/                         # Import state, cache, jobs and admin credentials (gitignored)
 ├── scripts/
 │   ├── build/                    # Mac/PC only — data pipeline
 │   │   ├── pipeline.py           # Run all build steps
@@ -99,6 +106,7 @@ Mo/
 | [docs/develop.md](docs/develop.md) | Local dev server, Sass, JS, API routes |
 | [docs/update.md](docs/update.md) | Adding new sets, re-running parts of the pipeline |
 | [docs/deploy.md](docs/deploy.md) | Pi setup, deploying updates, network modes |
+| [docs/v2-importer.md](docs/v2-importer.md) | Admin login, set imports, retry and validation |
 | [docs/bom.md](docs/bom.md) | Bill of materials — hardware components |
 | [docs/hardware.md](docs/hardware.md) | Wiring, power setup, GPIO pinout |
 | [docs/wishlist.md](docs/wishlist.md) | Features I'll probably add in the future |

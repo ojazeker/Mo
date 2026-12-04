@@ -7,14 +7,14 @@ Everything here runs on your **Mac/Pc** only — not the Pi!
 - Python 3.9+ with the `momir_env` virtual environment
 - Node.js + npm (for Vue, Vite, TypeScript and Sass)
 
-## v2 Frontend (Vue 3 + Vite)
+## Frontend (Vue 3 + Vite)
 
 The interface lives in `frontend/` and is served at `/`; Mo Admin lives at
 `/admin`. Old `/v2` URLs redirect. See [frontend/README.md](../frontend/README.md).
 
 ```bash
-cd frontend
-npm install
+# From the repo root:
+npm ci --prefix frontend
 npm run dev        # dev server on :5173, proxies /api + /static to Flask :8000
 npm run build      # builds into app/static/v2/ (served by Flask at /)
 ```
@@ -38,7 +38,7 @@ install dependencies with `npm ci --prefix frontend`.
 
 ### Flask + Vite (recommended)
 
-Start Flask in one terminal:
+Run both commands from the repo root. Start Flask in one terminal:
 
 ```bash
 ./run.sh
@@ -60,6 +60,9 @@ static-library requests to Flask on port 8000.
 ```
 
 ## API Routes
+
+Random-card GET endpoints below print as a side effect unless
+`?preview_only=true` is supplied. Do not use them as harmless health checks.
 
 ### Cards
 | Method | Route | Description |
@@ -101,6 +104,23 @@ static-library requests to Flask on port 8000.
 | POST | `/api/print/avatar` | Print the avatar |
 | POST | `/api/decklist/print` | Print a full decklist |
 
+### Admin
+
+Open `/admin` for library management and Wi-Fi setup. Set an admin password
+from the repo root with `python3 -m app.importer.cli set-admin-password`
+inside `momir_env`. See [v2-importer.md](v2-importer.md) for import behaviour,
+validation and recovery, and [deploy.md](deploy.md) for Wi-Fi setup.
+
+## Focused validation
+
+```bash
+python3 -m unittest discover -s tests
+npm run build
+```
+
+Tests use temporary libraries and mocked external services; they do not prove
+physical printer output or actual Pi Wi-Fi switching.
+
 ## Troubleshooting
 
 **Port 8000 in use:**
@@ -108,11 +128,15 @@ static-library requests to Flask on port 8000.
 python3 -m flask --app app run --port 9000
 ```
 
+If using Vite, update its proxy target in `frontend/vite.config.ts` to match.
+
 **Port 5000:** macOS uses it for AirPlay. Always use 8000 or higher.
 
-**No cards found:** make sure `images/creature/` (or another type folder) exists. See [update.md](update.md).
+**No cards found:** check that `app/data/card_text_index.json` and matching
+`images_dithered/<type>/<cmc>/` images exist. Imported cards become searchable
+without restarting Flask. See [update.md](update.md).
 
 **App crashed:**
 ```bash
-python3 -m app.app   # run directly for full error output
+python3 -m flask --app app run --host 127.0.0.1 --port 8000 --debug
 ```

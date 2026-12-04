@@ -1,6 +1,12 @@
 # Mo v2 — Import Workflow Trace & Measurements (Phase 0)
 
-How a new MTG set gets from upstream data to printable cards today, what the
+**Historical Phase 0 audit**, not current operating instructions. The legacy
+workflow and commands below describe the pre-v2 baseline. Routine imports now
+run on the Pi through [Mo Admin](v2-importer.md); normal deploys preserve the
+Pi library, and intentional desktop library publishing requires
+`--publish-library`. See [deploy.md](deploy.md).
+
+How a new MTG set got from upstream data to printable cards at audit time, what the
 pipeline already does well, where it falls short of the v2 requirements, and
 where imports should run. Companion to
 [v2-current-state.md](v2-current-state.md).
