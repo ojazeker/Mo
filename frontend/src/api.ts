@@ -59,6 +59,23 @@ export interface DecklistLookupResult {
 
 export type Top8Index = Record<string, { name: string; file: string }[]>
 
+/** Response of /api/card/... (random card endpoints). */
+export interface CardData {
+  name: string
+  type: string
+  manaCost: string
+  manaValue: number
+  text: string
+  power: string
+  toughness: string
+  setCode: string
+  card_type: string
+  cmc: number
+  success: boolean
+  hasLocalImage: boolean
+  imageUrl: string
+}
+
 /** Colours present in a mana cost string, e.g. "{1}{W}{U}" -> ["W", "U"]. */
 export function colorsFromManaCost(manaCost: string): string[] {
   return manaCost.toUpperCase().match(/[WUBRG]/g) ?? []
@@ -162,4 +179,44 @@ export async function fetchTop8Deck(format: string, file: string): Promise<strin
   const res = await fetch(`/api/top8/${encodeURIComponent(format)}/${encodeURIComponent(file)}`)
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return res.text()
+}
+
+/**
+ * Random card at a given CMC. Note: unless previewOnly is set the server
+ * prints the card as a side effect (Momir/Stonehewer game behaviour).
+ */
+export async function randomCard(
+  cardType: string,
+  cmc: number,
+  opts: { subtype?: string; previewOnly?: boolean } = {},
+): Promise<CardData> {
+  const params = new URLSearchParams()
+  if (opts.subtype) params.set('subtype', opts.subtype)
+  if (opts.previewOnly) params.set('preview_only', 'true')
+  const qs = params.toString()
+  const res = await fetch(`/api/card/${cardType}/${cmc}${qs ? `?${qs}` : ''}`)
+  const data = (await res.json()) as CardData & { error?: string }
+  if (!res.ok || !data.success) {
+    throw new Error(data.error ?? 'Card not found')
+  }
+  return data
+}
+
+/** Random card of a type across all CMCs (never prints server-side here). */
+export async function randomCardAnyCmc(cardType: string, previewOnly: boolean): Promise<CardData> {
+  const qs = previewOnly ? '?preview_only=true' : ''
+  const res = await fetch(`/api/card/random/${cardType}${qs}`)
+  const data = (await res.json()) as CardData & { error?: string }
+  if (!res.ok || !data.success) {
+    throw new Error(data.error ?? 'Card not found')
+  }
+  return data
+}
+
+export async function printAvatar(name: string): Promise<void> {
+  const res = await fetch(`/api/print/avatar?name=${encodeURIComponent(name)}`, { method: 'POST' })
+  const data = (await res.json()) as { success?: boolean; error?: string }
+  if (!res.ok || !data.success) {
+    throw new Error(data.error ?? 'Print failed')
+  }
 }
