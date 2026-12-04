@@ -46,6 +46,19 @@ export interface TokenDetail {
   imageUrl: string
 }
 
+export interface DecklistLookupResult {
+  name: string
+  found: boolean
+  imageUrl: string
+  card_type: string
+  cmc: number
+  filename: string
+  text: string
+  type: string
+}
+
+export type Top8Index = Record<string, { name: string; file: string }[]>
+
 /** Colours present in a mana cost string, e.g. "{1}{W}{U}" -> ["W", "U"]. */
 export function colorsFromManaCost(manaCost: string): string[] {
   return manaCost.toUpperCase().match(/[WUBRG]/g) ?? []
@@ -109,4 +122,44 @@ export async function printToken(tokenId: string): Promise<void> {
   if (!res.ok || !data.success) {
     throw new Error(data.error ?? 'Print failed')
   }
+}
+
+export async function decklistLookup(names: string[]): Promise<DecklistLookupResult[]> {
+  const res = await fetch('/api/decklist/lookup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ names }),
+  })
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+  const data = (await res.json()) as { results?: DecklistLookupResult[] }
+  return data.results ?? []
+}
+
+export interface DecklistPrintEntry {
+  card_type: string
+  cmc: number
+  filename: string
+  quantity: number
+}
+
+export async function printDecklist(cards: DecklistPrintEntry[]): Promise<void> {
+  const res = await fetch('/api/decklist/print', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cards }),
+  })
+  const data = (await res.json()) as { success?: boolean; error?: string }
+  if (!res.ok || !data.success) {
+    throw new Error(data.error ?? 'Print failed')
+  }
+}
+
+export function fetchTop8Index(): Promise<Top8Index> {
+  return getJson<Top8Index>('/api/top8/index')
+}
+
+export async function fetchTop8Deck(format: string, file: string): Promise<string> {
+  const res = await fetch(`/api/top8/${encodeURIComponent(format)}/${encodeURIComponent(file)}`)
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return res.text()
 }
