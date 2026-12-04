@@ -35,5 +35,21 @@ const decklist = ref<InstanceType<typeof DecklistWindow> | null>(null)
       <DecklistWindow ref="decklist" />
       <Top8Window @deck-loaded="(text) => decklist?.loadDeck(text)" />
     </WindowRow>
+
+    <footer class="app-footer">
+      <a href="/admin" class="action-btn admin-link">Admin</a>
+    </footer>
   </div>
 </template>
+
+<style scoped lang="scss">
+.app-footer {
+  padding: 0.5rem;
+}
+
+.admin-link {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+</style>

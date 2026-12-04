@@ -116,8 +116,8 @@ const rulesText = computed(() => {
   <MoWindow id="tokens" title="Token Print" class="token-window">
     <main class="panel token-panel">
       <div v-if="!selected">
-        <div class="token-search-display" :class="{ 'is-placeholder': !query }">
-          {{ query || 'Search tokens' }}
+        <div id="tokenSearchValue" class="token-search-display" :class="{ 'is-placeholder': !query }" aria-label="Search tokens">
+          {{ query }}
         </div>
 
         <AlphaKeyboard @letter="appendLetter" @clear="clearQuery" @backspace="backspace" />

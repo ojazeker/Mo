@@ -1,5 +1,8 @@
 # Mo
 
+**Mo v2** — this is the v2 release, with a Vue web interface, on-device card
+and token imports, and browser-based Wi-Fi setup.
+
 ![Mo](docs/images/mo.jpg)
 
 Mo is a Raspberry Pi thermal printer solution for Magic: The Gathering.  
@@ -23,6 +26,11 @@ This started as a Momir Basic printer, but right now it has functionality way be
 - Webapp support for bookmarking without an adress bar on mobile devices
 - Double-sided cards get printed as one continuous image
 - Vue frontend at `http://mo.local/`, with set imports and Wi-Fi setup at `/admin`
+
+Use the **Admin** button at the bottom of the main page to open settings,
+including when Mo is saved to an iOS Home Screen without an address bar.
+After login, a small Internet indicator checks whether the Pi can reach MTGJSON.
+Click it to recheck; an unreachable result can also mean MTGJSON is temporarily unavailable.
 
 ## How it works
 

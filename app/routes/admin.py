@@ -11,6 +11,7 @@ import json
 import subprocess
 from functools import wraps
 
+import requests
 from flask import Blueprint, Response, jsonify, request, session
 
 from .. import auth
@@ -57,6 +58,23 @@ def session_info():
         'authenticated': bool(session.get('admin')),
         'passwordConfigured': auth.is_configured(),
     })
+
+
+@bp.route('/api/admin/internet')
+@require_admin
+def internet_status():
+    try:
+        with requests.head(
+            f'{mtgjson.MTGJSON_BASE}/SetList.json',
+            headers=mtgjson.HEADERS, timeout=5,
+        ) as response:
+            response.raise_for_status()
+    except requests.RequestException:
+        return jsonify({
+            'online': False,
+            'message': 'Cannot reach MTGJSON from this device. Check internet access or try again later.',
+        })
+    return jsonify({'online': True, 'message': 'MTGJSON is reachable from this device.'})
 
 
 def _nmcli_fields(line):

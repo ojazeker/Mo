@@ -5,6 +5,11 @@ export interface AdminSession {
   passwordConfigured: boolean
 }
 
+export interface InternetStatus {
+  online: boolean
+  message: string
+}
+
 export interface AdminOverview {
   totalCards: number
   cardsByType: Record<string, number>
@@ -76,6 +81,10 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function getSession(): Promise<AdminSession> {
   return request<AdminSession>('/api/admin/session')
+}
+
+export function getInternetStatus(): Promise<InternetStatus> {
+  return request<InternetStatus>('/api/admin/internet')
 }
 
 export function login(password: string): Promise<void> {

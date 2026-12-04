@@ -107,8 +107,8 @@ onBeforeUnmount(() => clearTimeout(debounceTimer))
   <MoWindow id="card-search" title="Card Print" class="card-search-window">
     <main class="panel card-search-panel">
       <div v-if="!selected">
-        <div class="token-search-display" :class="{ 'is-placeholder': !query }">
-          {{ query || 'Search cards' }}
+        <div id="cardSearchValue" class="token-search-display" :class="{ 'is-placeholder': !query }" aria-label="Search cards">
+          {{ query }}
         </div>
 
         <AlphaKeyboard @letter="appendLetter" @clear="clearQuery" @backspace="backspace" />
