@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Mo Printer: Flask web app for printing Momir Basic creatures and tokens."""
 
-from flask import Flask, render_template
+from pathlib import Path
+
+from flask import Flask, render_template, send_file
 
 from .routes import cards, tokens, avatars, decklist, search, stats, top8
 from .routes import print as print_routes
@@ -22,6 +24,20 @@ app.register_blueprint(top8.bp)
 @app.route('/')
 def index():
     return render_template('index.html')
+
+
+@app.route('/v2')
+@app.route('/v2/<path:subpath>')
+def v2_app(subpath=''):
+    """Serve the Vue 3 frontend (built by Vite into static/v2/).
+
+    All /v2 paths return the SPA's index.html; its assets load from
+    /static/v2/ via the normal static route.
+    """
+    index_file = Path(app.static_folder) / 'v2' / 'index.html'
+    if not index_file.exists():
+        return 'Mo v2 frontend not built yet. Run: cd frontend && npm run build', 404
+    return send_file(index_file)
 
 
 if __name__ == '__main__':

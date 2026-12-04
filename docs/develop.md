@@ -5,7 +5,19 @@ Everything here runs on your **Mac/Pc** only — not the Pi!
 ## Prerequisites
 
 - Python 3.9+ with the `momir_env` virtual environment
-- Node.js + npm (for Sass + esbuild)
+- Node.js + npm (for Sass + esbuild, and the v2 Vue frontend)
+
+## v2 Frontend (Vue 3 + Vite)
+
+The new interface lives in `frontend/` and is served at `/v2` alongside the
+current app during migration. See [frontend/README.md](../frontend/README.md).
+
+```bash
+cd frontend
+npm install
+npm run dev        # dev server on :5173, proxies /api + /static to Flask :8000
+npm run build      # builds into app/static/v2/ (served by Flask at /v2)
+```
 
 ## Python Environment
 

@@ -1,0 +1,16 @@
+// Global base styles for the Mo v2 app.
+// Component styles live in their SFCs; shared variables/mixins go here
+// (or get migrated from the existing sass/ tree during Phase 2).
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: #111;
+  background: #fff;
+}
