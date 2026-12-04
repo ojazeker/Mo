@@ -1,16 +1,6 @@
-// Global base styles for the Mo v2 app.
-// Component styles live in their SFCs; shared variables/mixins go here
-// (or get migrated from the existing sass/ tree during Phase 2).
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  color: #111;
-  background: #fff;
-}
+// Mo v2 styles.
+// The design system is shared with the current app: this imports the same
+// Sass source (../../sass/) that compiles to app/static/css/style.css, so
+// both frontends stay visually identical during the migration.
+// v2-only styles go below the import.
+@use '../../../sass/site';

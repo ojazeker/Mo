@@ -1,35 +1,29 @@
 <script setup lang="ts">
-import LibraryStats from './components/LibraryStats.vue'
+import { provideActiveWindow } from './composables/activeWindow'
+import CardSearchWindow from './components/CardSearchWindow.vue'
+import PlaceholderWindow from './components/PlaceholderWindow.vue'
+import WindowRow from './components/WindowRow.vue'
+
+// Same layout as the current app's index.html; windows are migrated one by
+// one (Phase 2) — unmigrated features show a placeholder pointing to /.
+provideActiveWindow('momir')
 </script>
 
 <template>
-  <header class="app-header">
-    <h1>Mo</h1>
-    <p class="tagline">v2 preview — the current app remains at <a href="/">/</a></p>
-  </header>
-  <main>
-    <LibraryStats />
-  </main>
+  <div class="container">
+    <WindowRow class="avatar-windows">
+      <PlaceholderWindow id="momir" title="Momir Vig" />
+      <PlaceholderWindow id="stonehewer" title="Stonehewer Giant" />
+      <PlaceholderWindow id="jhoira" title="Jhoira of the Ghitu" />
+    </WindowRow>
+
+    <PlaceholderWindow id="tokens" title="Token Print" />
+
+    <CardSearchWindow />
+
+    <WindowRow class="deck-row">
+      <PlaceholderWindow id="decklist" title="Deck Print" />
+      <PlaceholderWindow id="top8" title="Top 8 Decks" />
+    </WindowRow>
+  </div>
 </template>
-
-<style scoped lang="scss">
-.app-header {
-  padding: 1rem;
-  border-bottom: 2px solid #000;
-
-  h1 {
-    margin: 0;
-    font-size: 1.5rem;
-  }
-
-  .tagline {
-    margin: 0.25rem 0 0;
-    font-size: 0.85rem;
-    color: #555;
-  }
-}
-
-main {
-  padding: 1rem;
-}
-</style>

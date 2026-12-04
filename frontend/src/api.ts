@@ -9,6 +9,19 @@ export interface Stats {
   has_token_images: boolean
 }
 
+export interface CardSearchResult {
+  name: string
+  type: string
+  card_type: string
+  cmc: number
+  power: string
+  toughness: string
+  text: string
+  manaCost: string
+  filename: string
+  imageUrl: string
+}
+
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url)
   if (!res.ok) {
@@ -19,4 +32,27 @@ async function getJson<T>(url: string): Promise<T> {
 
 export function fetchStats(): Promise<Stats> {
   return getJson<Stats>('/api/stats')
+}
+
+export async function searchCards(query: string): Promise<CardSearchResult[]> {
+  const data = await getJson<{ results: CardSearchResult[] }>(
+    `/api/cards/search?q=${encodeURIComponent(query)}`,
+  )
+  return data.results ?? []
+}
+
+export function cardImageUrl(cardType: string, cmc: number, filename: string): string {
+  return `/api/image/${cardType}/${cmc}/${encodeURIComponent(filename)}`
+}
+
+/** Fire a print job for a card; throws with the server's message on failure. */
+export async function printCard(cardType: string, cmc: number, filename: string): Promise<void> {
+  const res = await fetch(
+    `/api/print/card/${cardType}/${cmc}/${encodeURIComponent(filename)}`,
+    { method: 'POST' },
+  )
+  const data = (await res.json()) as { success?: boolean; error?: string }
+  if (!res.ok || !data.success) {
+    throw new Error(data.error ?? 'Print failed')
+  }
 }
