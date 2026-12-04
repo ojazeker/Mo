@@ -126,7 +126,7 @@ For a failed deployment, the script returns an error and does not restart the
 service after a failed transfer. Delayed rsync updates reduce partial changes,
 but a deployment is **not atomic**: some app files may already have changed.
 Retry the deploy from the same source; if it still fails, deploy a verified
-known-good version or restore a backup. Check the service and open `/v2`
+known-good version or restore a backup. Check the service and open `/`
 afterward. Never use `--publish-library` as a routine rollback.
 
 ---
@@ -171,7 +171,7 @@ root-only NetworkManager profile, not passed on the command line.
 
 Saving does not switch networks or verify the password. Set the physical switch
 to home Wi-Fi and reboot; then reconnect your device to that network and open
-`http://mo.local/v2/admin`. If the connection fails, the Pi falls back to its
+`http://mo.local/admin`. If the connection fails, the Pi falls back to its
 hotspot. Switch back to hotspot mode before rebooting to change the settings.
 The new admin-managed profile takes precedence over existing home profiles.
 

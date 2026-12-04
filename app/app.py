@@ -4,13 +4,13 @@
 import secrets
 from pathlib import Path
 
-from flask import Flask, render_template, send_file
+from flask import Flask, redirect, send_file
 
 from .importer.paths import DATA_DIR
 from .routes import admin, avatars, cards, decklist, search, stats, tokens, top8
 from .routes import print as print_routes
 
-app = Flask(__name__, template_folder='templates', static_folder='static')
+app = Flask(__name__, static_folder='static')
 
 
 def _secret_key() -> str:
@@ -40,22 +40,21 @@ app.register_blueprint(admin.bp)
 
 
 @app.route('/')
+@app.route('/admin')
+@app.route('/admin/')
 def index():
-    return render_template('index.html')
-
-
-@app.route('/v2')
-@app.route('/v2/<path:subpath>')
-def v2_app(subpath=''):
-    """Serve the Vue 3 frontend (built by Vite into static/v2/).
-
-    All /v2 paths return the SPA's index.html; its assets load from
-    /static/v2/ via the normal static route.
-    """
+    """Serve the Vue app; assets retain their existing static URLs."""
     index_file = Path(app.static_folder) / 'v2' / 'index.html'
     if not index_file.exists():
         return 'Mo v2 frontend not built yet. Run: cd frontend && npm run build', 404
     return send_file(index_file)
+
+
+@app.route('/v2')
+@app.route('/v2/')
+@app.route('/v2/<path:subpath>')
+def legacy_v2_url(subpath=''):
+    return redirect('/' + subpath, code=308)
 
 
 if __name__ == '__main__':

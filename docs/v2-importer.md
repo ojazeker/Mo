@@ -25,7 +25,7 @@ failures are retried, nothing is duplicated.
 
 ## Mo Admin (browser)
 
-The same pipeline is exposed at **`/v2/admin`** (Phase 4): library overview
+The same pipeline is exposed at **`/admin`**: library overview
 with installed sets, the MTGJSON set list with Import/Update actions, live
 job status with logs, retry for failed/interrupted jobs, and a validation
 check. All admin endpoints require a login; set the password once with

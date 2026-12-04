@@ -11,11 +11,9 @@ import TokenWindow from './components/TokenWindow.vue'
 import Top8Window from './components/Top8Window.vue'
 import WindowRow from './components/WindowRow.vue'
 
-// Same layout as the current app's index.html.
 provideActiveWindow('momir')
 
-// Mo Admin lives at .../admin (e.g. /v2/admin); no router needed for two views.
-const showAdmin = window.location.pathname.replace(/\/+$/, '').endsWith('/admin')
+const showAdmin = window.location.pathname.replace(/\/+$/, '') === '/admin'
 
 const decklist = ref<InstanceType<typeof DecklistWindow> | null>(null)
 </script>

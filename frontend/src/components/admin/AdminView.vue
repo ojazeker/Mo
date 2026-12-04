@@ -7,7 +7,7 @@ import AdminOverviewWindow from './AdminOverviewWindow.vue'
 import AdminSetsWindow from './AdminSetsWindow.vue'
 import AdminWifiWindow from './AdminWifiWindow.vue'
 
-/** Mo Admin: owner-facing library management (served at /v2/admin). */
+/** Mo Admin: owner-facing library management (served at /admin). */
 
 const checked = ref(false)
 const authenticated = ref(false)
@@ -57,7 +57,7 @@ function onJobFinished() {
   <div class="container admin-container">
     <header class="admin-header">
       <h1>Mo Admin</h1>
-      <a href="../">← back to Mo</a>
+      <a href="/">← back to Mo</a>
     </header>
 
     <template v-if="!checked" />

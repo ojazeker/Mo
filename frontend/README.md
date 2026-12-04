@@ -1,7 +1,7 @@
 # Mo v2 frontend (Vue 3 + Vite + TypeScript)
 
-The new Mo interface, served at `/v2` alongside the current app during the
-migration (see `docs/v2-current-state.md`).
+The Mo interface, served at `/`, with library management at `/admin`.
+Old `/v2` bookmarks redirect to the equivalent current URLs.
 
 ## Development
 
@@ -22,7 +22,7 @@ the real backend with hot module reload.
 npm run build      # type-checks, then builds into ../app/static/v2/
 ```
 
-Flask serves the built app at `/v2` (route in `app/app.py`); assets load
+Flask serves the built app at `/` and `/admin` (routes in `app/app.py`); assets load
 from `/static/v2/`. The build output is committed to Git and reaches the Pi
 through the normal `scripts/deploy/deploy_pi.sh` rsync — the Pi needs no
 Node.

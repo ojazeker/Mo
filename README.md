@@ -22,6 +22,7 @@ This started as a Momir Basic printer, but right now it has functionality way be
 - The scripts always try to pull the first printing of a card
 - Webapp support for bookmarking without an adress bar on mobile devices
 - Double-sided cards get printed as one continuous image
+- Vue frontend at `http://mo.local/`, with set imports and Wi-Fi setup at `/admin`
 
 ## How it works
 
@@ -45,8 +46,7 @@ Mo/
 │   │   ├── card_text_index.json
 │   │   └── token_data.json
 │   ├── routes/                   # Flask route blueprints
-│   ├── templates/index.html
-│   └── static/                   # style.css (compiled from sass/), script.js
+│   └── static/                   # Built Vue frontend and shared assets
 ├── images/                       # Downloaded full-colour images (gitignored)
 │   ├── creature/
 │   ├── instant/
@@ -57,8 +57,8 @@ Mo/
 │   ├── creature/
 │   ├── token/
 │   └── ...
-├── js/                           # JS source modules (built to app/static/js/)
-├── sass/                         # Sass source → app/static/css/style.css
+├── frontend/                     # Vue 3 + Vite + TypeScript frontend
+├── sass/                         # Shared Sass styles bundled by Vite
 ├── cards_json/                   # MTGJSON source files (gitignored)
 ├── deck_lists/                   # Fetched decklists (gitignored)
 ├── scripts/

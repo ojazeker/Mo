@@ -47,11 +47,12 @@ pip install -r requirements.txt
 ## 3. Install frontend dependencies
 
 ```bash
-npm install
+npm ci --prefix frontend
 npm run build
 ```
 
-This compiles Sass → `app/static/css/style.css` and bundles JS → `app/static/js/mo.min.js`.
+This type-checks and builds the Vue app and Sass into `app/static/v2/`.
+Flask serves it at `/`, with Mo Admin at `/admin`.
 
 ---
 
@@ -160,13 +161,13 @@ source momir_env/bin/activate
 bash run.sh
 ```
 
-Or with live reloading (recommended during development):
+For live reloading, keep Flask running and start Vite in another terminal:
 
 ```bash
-npm run dev:live
+npm run dev
 ```
 
-- Open `http://127.0.0.1:8000` (or `http://127.0.0.1:3000` with BrowserSync).
+- Open `http://127.0.0.1:8000` (or `http://127.0.0.1:5173` with Vite).
 - Try to get a random momir card.
 - You should see `✓ Loaded compact card text index` in the terminal output.
 

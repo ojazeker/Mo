@@ -5,18 +5,18 @@ Everything here runs on your **Mac/Pc** only — not the Pi!
 ## Prerequisites
 
 - Python 3.9+ with the `momir_env` virtual environment
-- Node.js + npm (for Sass + esbuild, and the v2 Vue frontend)
+- Node.js + npm (for Vue, Vite, TypeScript and Sass)
 
 ## v2 Frontend (Vue 3 + Vite)
 
-The new interface lives in `frontend/` and is served at `/v2` alongside the
-current app during migration. See [frontend/README.md](../frontend/README.md).
+The interface lives in `frontend/` and is served at `/`; Mo Admin lives at
+`/admin`. Old `/v2` URLs redirect. See [frontend/README.md](../frontend/README.md).
 
 ```bash
 cd frontend
 npm install
 npm run dev        # dev server on :5173, proxies /api + /static to Flask :8000
-npm run build      # builds into app/static/v2/ (served by Flask at /v2)
+npm run build      # builds into app/static/v2/ (served by Flask at /)
 ```
 
 ## Python Environment
@@ -27,44 +27,31 @@ source momir_env/bin/activate
 python3 -m pip install -r requirements.txt
 ```
 
-## Frontend (Sass + JS)
+## Frontend styles
 
-Styles live in `sass/` and compile to `app/static/css/style.css`. JS modules live in `js/` and bundle to `app/static/js/mo.min.js`. Never edit either output file directly.
-
-```bash
-npm install
-npm run build      # one-off compile of both CSS and JS
-```
-
-To watch both simultaneously during development:
-
-```bash
-npm run dev        # watches CSS and JS in parallel
-```
+Shared styles live in `sass/` and are imported by `frontend/src/styles/main.scss`.
+Vite bundles them with the Vue components. Never edit generated output directly.
+Root-level `npm run build` and `npm run dev` delegate to the frontend package;
+install dependencies with `npm ci --prefix frontend`.
 
 ## Running the Dev Server
 
-### Flask + Sass + BrowserSync (recommended)
+### Flask + Vite (recommended)
 
-One command starts Flask, watches Sass, and auto-reloads the browser:
-
-```bash
-npm run dev:live
-```
-
-If Flask is already running on `:8000` in another terminal:
+Start Flask in one terminal:
 
 ```bash
-npm run dev:live:attach
+./run.sh
 ```
 
-Open BrowserSync at `http://127.0.0.1:3000`.
+Start Vite in another terminal:
 
-How it works:
-- Flask serves the app on `127.0.0.1:8000`
-- Sass watches `sass/site.scss` and rebuilds `app/static/css/style.css`
-- esbuild watches `js/main.js` and rebuilds `app/static/js/mo.min.js`
-- BrowserSync proxies Flask and reloads on template, CSS, or JS changes
+```bash
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`. Vite provides hot reload and proxies API and
+static-library requests to Flask on port 8000.
 
 ### Flask only
 
