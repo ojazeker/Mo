@@ -93,13 +93,14 @@ onBeforeUnmount(() => clearInterval(timer))
       </div>
 
       <template v-if="selectedJob()">
-        <div v-if="selectedJob()!.summary && selectedJob()!.status === 'completed'" class="card-rules-text">
+        <div v-if="selectedJob()!.summary?.setName" class="card-rules-text">
           {{ selectedJob()!.summary.setName }}: {{ selectedJob()!.summary.imagesAdded }} image(s),
           {{ selectedJob()!.summary.indexEntriesAdded }} card entrie(s),
           {{ selectedJob()!.summary.tokensAdded }} token(s) added;
           {{ selectedJob()!.summary.skipped }} already present;
-          {{ (selectedJob()!.summary.failedCards ?? []).length }} failed.
+          {{ (selectedJob()!.summary.failedCards ?? []).length + (selectedJob()!.summary.failedTokens ?? []).length }} failed.
         </div>
+        <div v-if="selectedJob()!.error" class="error-message">{{ selectedJob()!.error }}</div>
         <div
           v-if="['failed', 'interrupted'].includes(selectedJob()!.status)"
           class="card-actions"

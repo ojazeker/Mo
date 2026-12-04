@@ -14,6 +14,7 @@ from .utils import (
     search_tokens,
 )
 from .printer import print_image, print_text
+from .importer.paths import INDEX_PATH, TOKEN_DATA_PATH
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -30,34 +31,40 @@ VALID_CARD_TYPES = {
 
 _TOKEN_DATA = None
 _CARD_TEXT_INDEX = None
+_TOKEN_DATA_VERSION = None
+_CARD_TEXT_INDEX_VERSION = None
+_DATA_LOCK = threading.Lock()
+
+
+def _data_version(path):
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return stat.st_mtime_ns, stat.st_size, stat.st_ino
 
 
 def get_token_data():
-    global _TOKEN_DATA
-    if _TOKEN_DATA is None:
-        tokens_path = Path(__file__).parent / 'data' / 'token_data.json'
-        _TOKEN_DATA = load_token_data(str(tokens_path))
-        if _TOKEN_DATA:
-            print(f"✓ Loaded {len(_TOKEN_DATA)} tokens")
-    return _TOKEN_DATA
+    global _TOKEN_DATA, _TOKEN_DATA_VERSION
+    with _DATA_LOCK:
+        version = _data_version(TOKEN_DATA_PATH)
+        if _TOKEN_DATA is None or version != _TOKEN_DATA_VERSION:
+            _TOKEN_DATA = load_token_data(str(TOKEN_DATA_PATH))
+            _TOKEN_DATA_VERSION = version
+            if _TOKEN_DATA:
+                print(f"✓ Loaded {len(_TOKEN_DATA)} tokens")
+        return _TOKEN_DATA
 
 
 def get_card_text_index():
-    global _CARD_TEXT_INDEX
-    if _CARD_TEXT_INDEX is None:
-        index_path = Path(__file__).parent / 'data' / 'card_text_index.json'
-        if index_path.exists():
-            try:
-                _CARD_TEXT_INDEX = load_token_data(str(index_path))
-                if isinstance(_CARD_TEXT_INDEX, list):
-                    print(f"✓ Loaded compact card text index ({len(_CARD_TEXT_INDEX)} entries)")
-                else:
-                    _CARD_TEXT_INDEX = []
-            except Exception:
-                _CARD_TEXT_INDEX = []
-        else:
-            _CARD_TEXT_INDEX = []
-    return _CARD_TEXT_INDEX
+    global _CARD_TEXT_INDEX, _CARD_TEXT_INDEX_VERSION
+    with _DATA_LOCK:
+        version = _data_version(INDEX_PATH)
+        if _CARD_TEXT_INDEX is None or version != _CARD_TEXT_INDEX_VERSION:
+            _CARD_TEXT_INDEX = load_token_data(str(INDEX_PATH))
+            _CARD_TEXT_INDEX_VERSION = version
+            print(f"✓ Loaded compact card text index ({len(_CARD_TEXT_INDEX)} entries)")
+        return _CARD_TEXT_INDEX
 
 
 def has_local_token_images():

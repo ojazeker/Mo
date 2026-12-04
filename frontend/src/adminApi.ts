@@ -60,6 +60,11 @@ export interface ValidationResult {
   sample: string[]
 }
 
+export interface WifiNetwork {
+  ssid: string
+  security: string
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init)
   const data = (await res.json().catch(() => ({}))) as T & { error?: string }
@@ -118,4 +123,17 @@ export async function getJobLog(jobId: string): Promise<string> {
 
 export function runValidation(): Promise<ValidationResult> {
   return request<ValidationResult>('/api/admin/validate', { method: 'POST' })
+}
+
+export async function scanWifi(): Promise<WifiNetwork[]> {
+  const result = await request<{ networks: WifiNetwork[] }>('/api/admin/wifi/scan', { method: 'POST' })
+  return result.networks
+}
+
+export function saveWifi(ssid: string, security: string, password: string): Promise<void> {
+  return request('/api/admin/wifi', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ssid, security, password }),
+  })
 }

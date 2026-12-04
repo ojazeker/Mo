@@ -7,7 +7,8 @@ set code; nothing here executes arbitrary input.
 
 from __future__ import annotations
 
-import re
+import json
+import subprocess
 from functools import wraps
 
 from flask import Blueprint, Response, jsonify, request, session
@@ -19,9 +20,6 @@ from ..importer.index import load_index, load_token_data
 from ..importer.validate import validate_library
 
 bp = Blueprint('admin', __name__)
-
-SET_CODE_RE = re.compile(r'^[A-Za-z0-9]{2,8}$')
-
 
 def require_admin(f):
     @wraps(f)
@@ -59,6 +57,73 @@ def session_info():
         'authenticated': bool(session.get('admin')),
         'passwordConfigured': auth.is_configured(),
     })
+
+
+def _nmcli_fields(line):
+    fields = ['']
+    escaped = False
+    for char in line:
+        if escaped:
+            fields[-1] += char
+            escaped = False
+        elif char == '\\':
+            escaped = True
+        elif char == ':':
+            fields.append('')
+        else:
+            fields[-1] += char
+    if escaped:
+        fields[-1] += '\\'
+    return fields
+
+
+@bp.route('/api/admin/wifi/scan', methods=['POST'])
+@require_admin
+def scan_wifi():
+    try:
+        result = subprocess.run(
+            ['nmcli', '-t', '--escape', 'yes', '-f', 'SSID,SECURITY,SIGNAL',
+             'device', 'wifi', 'list', 'ifname', 'wlan0', '--rescan', 'yes'],
+            capture_output=True, text=True, timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return jsonify({'error': 'Could not scan for Wi-Fi networks. Enter the network name manually.'}), 503
+    if result.returncode:
+        return jsonify({'error': 'Wi-Fi scanning failed or is unavailable in hotspot mode. Enter the network name manually.'}), 503
+    networks = {}
+    for line in result.stdout.splitlines():
+        fields = _nmcli_fields(line)
+        if len(fields) != 3:
+            continue
+        ssid = fields[0]
+        if not ssid:
+            continue
+        security = fields[1]
+        if ssid not in networks:
+            networks[ssid] = {'ssid': ssid, 'security': security}
+    return jsonify({'networks': list(networks.values())})
+
+
+@bp.route('/api/admin/wifi', methods=['POST'])
+@require_admin
+def save_wifi():
+    if not request.is_json:
+        return jsonify({'error': 'Expected JSON Wi-Fi settings.'}), 400
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) != {'ssid', 'security', 'password'}:
+        return jsonify({'error': 'Invalid Wi-Fi settings.'}), 400
+    try:
+        result = subprocess.run(
+            ['sudo', '-n', '/usr/local/libexec/mo-wifi-setup'],
+            input=json.dumps(data), capture_output=True, text=True, timeout=20,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return jsonify({'error': 'Wi-Fi setup is unavailable. Install the Pi service setup first.'}), 503
+    if result.returncode == 2:
+        return jsonify({'error': result.stderr.strip() or 'Invalid Wi-Fi settings.'}), 400
+    if result.returncode:
+        return jsonify({'error': 'Could not save Wi-Fi settings. Check the Pi service setup.'}), 503
+    return jsonify({'success': True})
 
 
 # ── Library overview ─────────────────────────────────────────────────────────
@@ -125,12 +190,15 @@ def list_sets():
 @bp.route('/api/admin/import/<set_code>', methods=['POST'])
 @require_admin
 def start_import(set_code):
-    if not SET_CODE_RE.match(set_code):
+    if not set_import.valid_set_code(set_code):
         return jsonify({'error': 'Invalid set code'}), 400
     if jobs.is_job_running():
         return jsonify({'error': 'Another import job is already running'}), 409
     job = jobs.Job('import-set', set_code)
-    job.run_in_thread(lambda j: set_import.import_set(j, set_code))
+    try:
+        job.run_in_thread(lambda j: set_import.import_set(j, set_code))
+    except RuntimeError as e:
+        return jsonify({'error': str(e)}), 409
     return jsonify({'success': True, 'jobId': job.id})
 
 

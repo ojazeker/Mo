@@ -40,9 +40,16 @@ def cmd_list_sets(args) -> int:
 
 
 def cmd_import_set(args) -> int:
+    if not set_import.valid_set_code(args.set_code):
+        print('Invalid set code', file=sys.stderr)
+        return 1
     job = jobs.Job('import-set', args.set_code)
-    job.run(lambda j: set_import.import_set(
-        j, args.set_code, brightness=args.brightness, keep_raw=args.keep_raw))
+    try:
+        job.run(lambda j: set_import.import_set(
+            j, args.set_code, brightness=args.brightness, keep_raw=args.keep_raw))
+    except RuntimeError as e:
+        print(str(e), file=sys.stderr)
+        return 1
     return 0 if job.status == 'completed' else 1
 
 

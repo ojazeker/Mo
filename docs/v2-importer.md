@@ -35,6 +35,9 @@ check. All admin endpoints require a login; set the password once with
 
 ## How an import works
 
+Card Print and token search automatically reload changed library indexes on the
+next request after an import. No app restart is required.
+
 1. **Fetch** the per-set MTGJSON file (`https://mtgjson.com/api/v5/<CODE>.json`,
    cached in `data/sets/`). Funny/alchemy sets are refused.
 2. **Plan** incrementally: a card needs work if its name (per card type) is
@@ -49,12 +52,15 @@ check. All admin endpoints require a login; set the password once with
    `add_cards.py`, which fell back to the set's own code and could import
    regular cards as tokens.
 5. **Validate**: every staged image must exist and parse as an image.
+   Resumed staged images are checked too; corrupt files are downloaded again.
    Index entries for failed cards are withheld so the index never points at
-   a missing image. Validation failure aborts with the live library untouched.
+   a missing image. Validation failure aborts before publishing.
 6. **Publish**: staged BMPs move into `images_dithered/`, index entries and
    token metadata are appended via atomic writes (temp file + rename), the
    per-set outcome is recorded in `data/library_state.json`, staging is
-   cleared.
+   cleared. Publishing is incremental, not a single transaction: interruption
+   can leave extra images or a partially published set. Retry to finish; image
+   and metadata writes are atomic and retry skips completed work.
 
 ## State and observability
 
@@ -62,13 +68,17 @@ Everything lives in `data/` (gitignored, excluded from deploys):
 
 | Path | Contents |
 |---|---|
-| `data/jobs/<id>.json` + `.log` | One record + log per import job; survives restarts. A job left `running` by a dead process shows as `interrupted`. |
+| `data/jobs/<id>.json` + `.log` | One record + log per import job; survives restarts. A job left queued or running by a dead process shows as `interrupted`. Each log rotates at 1 MiB, retaining two older files. |
 | `data/library_state.json` | Per-set: name, release date, MTGJSON version, import date, summary counts. |
 | `data/staging/<SET>/` | In-flight images; removed after publish. |
 | `data/sets/`, `data/SetList.json` | Cached MTGJSON downloads. |
 
-Only one job runs at a time. Retrying a failed or interrupted import is
-simply running `import-set <CODE>` again.
+Only one job runs at a time across CLI and web processes, using a local file
+lock. Retrying a failed or interrupted import is simply running
+`import-set <CODE>` again. Partial card or token failures mark the job failed,
+with the summary retained for review. Job records accumulate over time; archive
+or remove old completed records and their logs manually if storage is limited.
+Service logs are managed separately by systemd's journal.
 
 ## Identifiers
 
@@ -82,16 +92,16 @@ simply running `import-set <CODE>` again.
 ## Deployment interaction
 
 Pi-side imports modify `images_dithered/` and `app/data/` on the Pi. A
-default Mac deploy rsyncs with `--delete` and would wipe those additions —
-once you start importing on the Pi, deploy with:
+normal Mac deploy now protects these files:
 
 ```bash
-source config.sh && scripts/deploy/deploy_pi.sh --protect-library
+source config.sh && scripts/deploy/deploy_pi.sh
 ```
 
 which leaves `images_dithered/`, `app/data/` and `deck_lists/` untouched.
-`data/` (jobs, staging, state) is always excluded. Full desktop rebuilds
-still publish with a normal (unprotected) deploy.
+`data/` (jobs, staging, state) is always excluded. Use `--publish-library`
+only for an intentional full desktop-library publish, after a backup.
+See [deployment and recovery](deploy.md#backup-restore-and-recovery).
 
 ## Notes
 

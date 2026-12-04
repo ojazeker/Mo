@@ -108,14 +108,23 @@ async function importSet(set: AdminSet) {
 
   .admin-set-info {
     min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .action-btn {
-    flex-shrink: 0;
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 5.5rem;
+    height: auto;
+    min-height: 40px;
   }
 }
 
 .admin-muted {
   color: var(--gray4);
+}
+
+.admin-set-info .admin-muted {
+  display: block;
 }
 </style>

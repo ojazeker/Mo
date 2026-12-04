@@ -4,13 +4,20 @@ Run with:  python3 -m unittest discover tests
 """
 
 import json
+import fcntl
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from PIL import Image
+
 from app.importer import index as index_mod
 from app.importer import jobs as jobs_mod
+from app.importer import dither
+from app.importer import set_import, state
 from app.importer.extract import (
     card_type_slug,
     entry_dedupe_key,
@@ -164,6 +171,132 @@ class JobTests(unittest.TestCase):
         job._save()
         records = jobs_mod.list_jobs()
         self.assertEqual(records[0]['status'], 'interrupted')
+
+    def test_partial_failures_are_retryable(self):
+        job = jobs_mod.Job('import-set', 'SOS')
+        job.run(lambda _: {'failedCards': ['Card'], 'failedTokens': []})
+        self.assertEqual(jobs_mod.get_job(job.id)['status'], 'failed')
+        self.assertEqual(jobs_mod.get_job(job.id)['summary']['failedCards'], ['Card'])
+
+    def test_other_process_lock_prevents_import(self):
+        lock_path = self.jobs_dir / '.import.lock'
+        with lock_path.open('w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertTrue(jobs_mod.is_job_running())
+            with self.assertRaisesRegex(RuntimeError, 'already running'):
+                jobs_mod.Job('import-set', 'SOS').run(lambda _: {})
+        self.assertFalse(jobs_mod.is_job_running())
+
+    def test_job_log_rotates_and_is_read_in_order(self):
+        with mock.patch.object(jobs_mod, 'LOG_MAX_BYTES', 80), \
+             mock.patch.object(jobs_mod, 'LOG_BACKUPS', 2):
+            job = jobs_mod.Job('import-set', 'SOS')
+            for i in range(5):
+                job.log(f'entry-{i} ' + 'x' * 30)
+            text = jobs_mod.job_log_text(job.id)
+            self.assertNotIn('entry-0', text)
+            self.assertLess(text.index('entry-2'), text.index('entry-3'))
+            self.assertLess(text.index('entry-3'), text.index('entry-4'))
+
+
+class ImportRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        patches = [
+            mock.patch.object(set_import, 'STAGING_DIR', self.root / 'staging'),
+            mock.patch.object(set_import, 'IMAGES_DITHERED', self.root / 'images'),
+            mock.patch.object(index_mod, 'INDEX_PATH', self.root / 'index.json'),
+            mock.patch.object(index_mod, 'TOKEN_DATA_PATH', self.root / 'tokens.json'),
+            mock.patch.object(state, 'LIBRARY_STATE_PATH', self.root / 'state.json'),
+            mock.patch.object(jobs_mod, 'JOBS_DIR', self.root / 'jobs'),
+            mock.patch.object(set_import.mtgjson, 'fetch_set', return_value={'data': {
+                'name': 'Test set', 'cards': [{'name': 'Test Card', 'type': 'Creature',
+                'manaValue': 1, 'availability': ['paper'], 'scryfallOracleId': 'one'}]}}),
+            mock.patch.object(set_import.scryfall, 'collection_lookup', return_value={'one': {'id': 'one'}}),
+            mock.patch.object(set_import.scryfall, 'fetch_card_image', return_value=Image.new('RGB', (384, 10), 'white')),
+        ]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_retry_replaces_corrupt_staged_image_and_ignores_unrelated_file(self):
+        staged = self.root / 'staging/TST/creature/1/Test Card.bmp'
+        staged.parent.mkdir(parents=True)
+        staged.write_bytes(b'partial bmp')
+        unrelated = self.root / 'staging/TST/creature/1/Other.bmp'
+        Image.new('1', (384, 10)).save(unrelated)
+        job = jobs_mod.Job('import-set', 'TST')
+        job.run(lambda j: set_import.import_set(j, 'TST'))
+        self.assertEqual(job.status, 'completed')
+        result = self.root / 'images/creature/1/Test Card.bmp'
+        with Image.open(result) as image:
+            image.load()
+            self.assertEqual(image.width, 384)
+        self.assertFalse((self.root / 'images/creature/1/Other.bmp').exists())
+        self.assertEqual(len(index_mod.load_index()), 1)
+
+    def test_import_rejects_path_as_set_code(self):
+        with self.assertRaisesRegex(ValueError, 'Invalid set code'):
+            set_import.import_set(mock.Mock(), '../other')
+
+    def test_retry_after_failure_during_publish_finishes_without_duplicates(self):
+        job = jobs_mod.Job('import-set', 'TST')
+        with mock.patch.object(index_mod, 'merge_entries', side_effect=RuntimeError('disk error')):
+            job.run(lambda j: set_import.import_set(j, 'TST'))
+        self.assertEqual(job.status, 'failed')
+        self.assertTrue((self.root / 'images/creature/1/Test Card.bmp').exists())
+        retry = jobs_mod.Job('import-set', 'TST')
+        retry.run(lambda j: set_import.import_set(j, 'TST'))
+        self.assertEqual(retry.status, 'completed')
+        self.assertEqual(len(index_mod.load_index()), 1)
+
+    def test_failed_dithering_does_not_replace_existing_staged_image(self):
+        destination = self.root / 'staging' / 'image.bmp'
+        destination.parent.mkdir(parents=True)
+        destination.write_bytes(b'old')
+        image = mock.Mock()
+        def fail_save(output, _format):
+            output.write(b'incomplete')
+            raise OSError('disk error')
+        image.save.side_effect = fail_save
+        with mock.patch.object(dither, 'dither', return_value=image):
+            with self.assertRaises(OSError):
+                dither.dither_to_file(Image.new('RGB', (1, 1)), destination)
+        self.assertEqual(destination.read_bytes(), b'old')
+        self.assertEqual(list(destination.parent.iterdir()), [destination])
+
+
+class DeployTests(unittest.TestCase):
+    def test_failed_transfer_preserves_library_and_does_not_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            calls = root / 'calls'
+            for name, script in {
+                'npm': 'exit 0',
+                'ssh': 'echo ssh >> "$CALLS"; exit 0',
+                'rsync': 'printf "%s\\n" "$@" >> "$CALLS"; [ "$FAIL_TRANSFER" != 1 ] || exit 23',
+            }.items():
+                command = root / name
+                command.write_text('#!/bin/sh\n' + script + '\n')
+                command.chmod(0o755)
+            env = dict(os.environ, PATH=f'{root}:{os.environ["PATH"]}', CALLS=str(calls), PI_USER='test', FAIL_TRANSFER='1')
+            script = Path(__file__).resolve().parents[1] / 'scripts/deploy/deploy_pi.sh'
+            result = subprocess.run(['bash', str(script), '--target', 'example'],
+                                    env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 23)
+            args = calls.read_text()
+            self.assertIn('/images_dithered', args)
+            self.assertIn('/app/data', args)
+            self.assertIn('--delay-updates', args)
+            self.assertIn('/config.sh', args)
+            self.assertNotIn('ssh\n', args)
+            env['FAIL_TRANSFER'] = '0'
+            retry = subprocess.run(['bash', str(script), '--target', 'example'],
+                                   env=env, capture_output=True, text=True)
+            self.assertEqual(retry.returncode, 0)
+            self.assertEqual(calls.read_text().count('ssh\n'), 2)
 
 
 if __name__ == '__main__':

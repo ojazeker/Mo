@@ -5,6 +5,7 @@ import MoWindow from '../MoWindow.vue'
 import AdminJobsWindow from './AdminJobsWindow.vue'
 import AdminOverviewWindow from './AdminOverviewWindow.vue'
 import AdminSetsWindow from './AdminSetsWindow.vue'
+import AdminWifiWindow from './AdminWifiWindow.vue'
 
 /** Mo Admin: owner-facing library management (served at /v2/admin). */
 
@@ -85,6 +86,7 @@ function onJobFinished() {
 
     <template v-else>
       <AdminOverviewWindow ref="overviewRef" @logged-out="authenticated = false" />
+      <AdminWifiWindow />
       <AdminSetsWindow @job-started="onJobStarted" />
       <AdminJobsWindow :refresh-token="jobsRefreshToken" @job-finished="onJobFinished" />
     </template>

@@ -7,6 +7,8 @@ optional fixed boost, 1-bit Floyd-Steinberg, BMP output.
 
 from __future__ import annotations
 
+import os
+import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageEnhance, ImageOps, ImageStat
@@ -37,4 +39,14 @@ def dither(img: Image.Image, brightness_boost: int = DEFAULT_BRIGHTNESS_BOOST) -
 def dither_to_file(img: Image.Image, dest: Path,
                    brightness_boost: int = DEFAULT_BRIGHTNESS_BOOST) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dither(img, brightness_boost).save(dest, 'BMP')
+    fd, tmp = tempfile.mkstemp(dir=str(dest.parent), prefix=f'.{dest.name}.', suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'wb') as output:
+            dither(img, brightness_boost).save(output, 'BMP')
+        os.replace(tmp, dest)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+        raise

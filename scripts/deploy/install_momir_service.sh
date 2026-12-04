@@ -68,6 +68,8 @@ sudo mv /tmp/${SERVICE_NAME}.service "$SERVICE_PATH"
 sudo usermod -aG lp "$USER"
 echo "User $USER added to lp group (USB printer access)"
 
+bash "$PROJECT_DIR/scripts/deploy/install_wifi_setup.sh"
+
 # ── Disable UART on GPIO14/15 so they can be used as plain GPIO ───────────────
 BOOT_CONFIG=""
 for candidate in /boot/firmware/config.txt /boot/config.txt; do

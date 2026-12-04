@@ -25,19 +25,20 @@ EXCLUDES=(
   --exclude /images
   --exclude /cards_json
   --exclude /data
+  --exclude /config.sh
+  --exclude /instance
   --exclude raw_cards
   --exclude AtomicCards.json
   --exclude .git
   --exclude .DS_Store
 )
 
-# When the Pi runs its own set imports, its library is the source of truth:
-# deploy with --protect-library so rsync --delete can't wipe Pi-side additions.
-PROTECT_LIBRARY=0
+# The Pi library is the source of truth unless explicitly publishing one.
+PROTECT_LIBRARY=1
 
 usage() {
   cat <<'EOF'
-Usage: scripts/deploy_pi.sh [--target <host>] [--dry-run] [--protect-library]
+Usage: scripts/deploy_pi.sh [--target <host>] [--dry-run] [--protect-library | --publish-library]
 
 Environment overrides:
   PI_USER=<user>           Default: pi
@@ -48,6 +49,7 @@ Examples:
   scripts/deploy_pi.sh
   PI_USER=pi scripts/deploy_pi.sh --target momirpi.local
   scripts/deploy_pi.sh --dry-run
+  scripts/deploy_pi.sh --publish-library  # intentionally replace Pi library
 EOF
 }
 
@@ -65,6 +67,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --protect-library)
       PROTECT_LIBRARY=1
+      shift
+      ;;
+    --publish-library)
+      PROTECT_LIBRARY=0
       shift
       ;;
     -h|--help)
@@ -93,8 +99,9 @@ pick_target() {
     if ssh "${SSH_OPTS[@]}" "${PI_USER}@${target}" "echo ok" >/dev/null 2>&1; then
       TARGET="$target"
       return 0
+    else
+      rc=$?
     fi
-    rc=$?
     # ssh exits 255 on connection/auth errors. Distinguish "host reachable but
     # auth refused" (255 + TCP port open) from "host unreachable" so we can give
     # an accurate message instead of blaming the network.
@@ -121,10 +128,20 @@ fi
 
 echo "Deploy target: ${PI_USER}@${TARGET}:${PI_DEST}"
 
-RSYNC_FLAGS=(-av --delete)
+if [[ "$DRY_RUN" -eq 0 ]]; then
+  npm run build --prefix "$PROJECT_ROOT/frontend"
+fi
+
+RSYNC_FLAGS=(-av --delete-delay --delay-updates)
 if [[ "$PROTECT_LIBRARY" -eq 1 ]]; then
   EXCLUDES+=(--exclude /images_dithered --exclude /app/data --exclude /deck_lists)
   echo "Library protected: images_dithered/, app/data/ and deck_lists/ untouched on Pi"
+else
+  if [[ ! -f "$PROJECT_ROOT/app/data/card_text_index.json" || ! -f "$PROJECT_ROOT/app/data/token_data.json" || ! -d "$PROJECT_ROOT/images_dithered" ]]; then
+    echo "Cannot publish library: local indexes or images_dithered/ are missing." >&2
+    exit 1
+  fi
+  echo "WARNING: publishing the desktop library will replace Pi-side library files." >&2
 fi
 if [[ "$DRY_RUN" -eq 1 ]]; then
   RSYNC_FLAGS+=(--dry-run)

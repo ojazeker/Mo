@@ -48,6 +48,7 @@ def _gpio_base() -> int:
 GPIO_BASE = _gpio_base()
 
 AP_CONN = 'momir-ap'
+ADMIN_HOME_CONN = 'mo-admin-home'
 
 
 def find_home_conn() -> str:
@@ -56,11 +57,12 @@ def find_home_conn() -> str:
         ['nmcli', '-t', '-f', 'NAME,TYPE', 'connection', 'show'],
         capture_output=True, text=True
     )
+    homes = []
     for line in result.stdout.splitlines():
         name, _, conn_type = line.partition(':')
         if conn_type.strip() in ('wifi', '802-11-wireless') and name.strip() != AP_CONN:
-            return name.strip()
-    return None
+            homes.append(name.strip())
+    return ADMIN_HOME_CONN if ADMIN_HOME_CONN in homes else next(iter(homes), None)
 
 
 def _sysfs_pin(bcm_pin: int) -> int:
@@ -160,11 +162,18 @@ def main():
             nmcli_up(AP_CONN)
         else:
             print(f'[netswitch] Switch CLOSED → home LAN mode ({home})')
-            try:
-                gpio_write(GPIO_LED, 1)  # LED on
-            except OSError:
-                pass
-            nmcli_up(home)
+            if nmcli_up(home):
+                try:
+                    gpio_write(GPIO_LED, 1)  # LED on
+                except OSError:
+                    pass
+            else:
+                print('[netswitch] Home WiFi failed — falling back to hotspot mode', file=sys.stderr)
+                try:
+                    gpio_write(GPIO_LED, 0)
+                except OSError:
+                    pass
+                nmcli_up(AP_CONN)
     else:
         print('[netswitch] Switch OPEN → hotspot mode')
         try:

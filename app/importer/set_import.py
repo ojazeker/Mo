@@ -6,16 +6,18 @@ Requirements implemented here (see docs/v2-import-workflow.md):
   cards missing either piece are repaired without creating duplicates.
 - Idempotent: re-running an import never duplicates index entries, token
   metadata or images.
-- Recoverable: all new BMPs are staged under data/staging/<SET>/ and only
-  moved into the live library after validation; an interrupted import leaves
-  the live library untouched and a retry resumes from what was staged.
+- Recoverable: new BMPs are validated in data/staging/<SET>/ before publish.
+  An interrupted publish may have added some files; retry resumes safely.
 - Observable: progress and failures go to the job log; the summary records
   added/repaired/skipped/failed counts.
 """
 
 from __future__ import annotations
 
+import os
+import re
 import shutil
+import tempfile
 
 from PIL import Image
 
@@ -36,14 +38,49 @@ def _staged_path(set_code: str, card: dict):
 
 
 def _normalize_token_text(text: str) -> str:
-    import re
     text = str(text).lower().replace("'", '').replace('\u2019', '')
     return re.sub(r'[^a-z0-9]+', ' ', text).strip()
+
+
+def valid_set_code(set_code: str) -> bool:
+    return bool(re.fullmatch(r'[A-Za-z0-9]{2,8}', set_code))
+
+
+def _usable_staged_image(path) -> bool:
+    if not path.exists():
+        return False
+    try:
+        with Image.open(path) as image:
+            if image.format != 'BMP' or image.mode != '1' or image.width != dither.PRINTER_WIDTH:
+                raise ValueError('Not a printable BMP')
+            image.load()
+        return True
+    except (OSError, ValueError, SyntaxError):
+        path.unlink()
+        return False
+
+
+def _publish_image(staged, dest) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(dir=str(dest.parent), prefix=f'.{dest.name}.', suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'wb') as output, staged.open('rb') as source:
+            shutil.copyfileobj(source, output)
+        os.replace(temporary, dest)
+        staged.unlink()
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
 
 
 def import_set(job, set_code: str, *, brightness: int = dither.DEFAULT_BRIGHTNESS_BOOST,
                keep_raw: bool = False) -> dict:
     """Import or update one set. Returns the summary dict for the job record."""
+    if not valid_set_code(set_code):
+        raise ValueError('Invalid set code')
     set_code = set_code.upper()
     staging_root = STAGING_DIR / set_code
 
@@ -70,7 +107,7 @@ def import_set(job, set_code: str, *, brightness: int = dither.DEFAULT_BRIGHTNES
     skipped = 0
     for card in cards:
         in_index = normalize_name(card['name']) in known.get(card['card_type'], set())
-        has_image = _dithered_path(card).exists() or _staged_path(set_code, card).exists()
+        has_image = _dithered_path(card).exists() or _usable_staged_image(_staged_path(set_code, card))
         if not in_index:
             new_entries.append(index_entry(card))
         if not has_image:
@@ -118,25 +155,25 @@ def import_set(job, set_code: str, *, brightness: int = dither.DEFAULT_BRIGHTNES
     new_tokens, failed_tokens = _stage_tokens(job, set_code, token_set_code, brightness)
 
     # ── Stage 5: validate staging ────────────────────────────────────────────
-    # Every card we planned an image for must have a non-empty staged/live BMP,
-    # unless it's recorded as failed. Index entries for failed cards are
-    # withheld so the library never points at missing images.
+    # Validate resumed and newly staged images before publishing. Index
+    # entries for failed cards are withheld.
     failed_names = {normalize_name(n) for n in failed_cards}
     publishable_entries = [
         e for e in new_entries if normalize_name(e['name']) not in failed_names
     ]
     invalid = []
-    for card in need_image:
+    for card in cards:
         if normalize_name(card['name']) in failed_names:
             continue
         staged = _staged_path(set_code, card)
-        if not staged.exists() or staged.stat().st_size == 0:
+        if _dithered_path(card).exists():
+            continue
+        if not _usable_staged_image(staged):
             invalid.append(card['name'])
-        else:
-            try:
-                Image.open(staged).verify()
-            except Exception:
-                invalid.append(card['name'])
+    for token in new_tokens:
+        staged = staging_root / 'token' / f"{token['id']}.bmp"
+        if not (IMAGES_DITHERED / 'token' / staged.name).exists() and not _usable_staged_image(staged):
+            invalid.append(token['name'])
     if invalid:
         raise RuntimeError(
             f'Validation failed: {len(invalid)} staged image(s) missing or corrupt '
@@ -146,17 +183,18 @@ def import_set(job, set_code: str, *, brightness: int = dither.DEFAULT_BRIGHTNES
 
     # ── Stage 6: publish ─────────────────────────────────────────────────────
     published_images = 0
-    if staging_root.exists():
-        for staged in sorted(staging_root.rglob('*.bmp')):
-            rel = staged.relative_to(staging_root)
-            dest = IMAGES_DITHERED / rel
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(staged), str(dest))
+    staged_images = [_staged_path(set_code, card) for card in cards
+                     if normalize_name(card['name']) not in failed_names]
+    staged_images.extend(staging_root / 'token' / f"{token['id']}.bmp" for token in new_tokens)
+    for staged in staged_images:
+        dest = IMAGES_DITHERED / staged.relative_to(staging_root)
+        if staged.exists() and not dest.exists():
+            _publish_image(staged, dest)
             published_images += 1
     added_entries = index.merge_entries(publishable_entries)
     added_tokens = index.merge_token_metadata(new_tokens)
     if staging_root.exists():
-        shutil.rmtree(staging_root, ignore_errors=True)
+        shutil.rmtree(staging_root)
 
     summary = {
         'set': set_code,
@@ -220,11 +258,13 @@ def _stage_tokens(job, set_code: str, token_set_code: str, brightness: int):
     for api_card in new:
         url = scryfall.token_image_url(api_card)
         if not url:
+            failures.append(api_card.get('name', 'unknown'))
+            job.log(f'  ✗ token {api_card.get("name")}: no image available')
             continue
         token_id = api_card['id']
         dest = token_dir / f'{token_id}.bmp'
         try:
-            if not (IMAGES_DITHERED / 'token' / f'{token_id}.bmp').exists() and not dest.exists():
+            if not (IMAGES_DITHERED / 'token' / f'{token_id}.bmp').exists() and not _usable_staged_image(dest):
                 img = scryfall.download_token_image(url)
                 dither.dither_to_file(img, dest, brightness)
             staged_meta.append({
