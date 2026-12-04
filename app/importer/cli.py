@@ -16,7 +16,6 @@ import sys
 
 from . import jobs, mtgjson, set_import, state
 from .extract import EXCLUDED_SET_TYPES
-from .index import load_index
 from .naming import safe_filename
 from .paths import IMAGES_DITHERED
 
@@ -77,26 +76,30 @@ def cmd_log(args) -> int:
 
 def cmd_validate(_args) -> int:
     """Check that every index entry has a printable dithered image."""
-    index = load_index()
-    missing = []
-    for entry in index:
-        card_type = entry.get('card_type', 'creature')
-        cmc = int(float(entry.get('manaValue', 0)))
-        name = entry.get('name', '')
-        folder = IMAGES_DITHERED / card_type / str(cmc)
-        # Exact stem, then front face of double-faced names — the same
-        # fallbacks the app's lookup performs.
-        candidates = [safe_filename(name)]
-        if ' // ' in name:
-            candidates.append(safe_filename(name.split(' // ')[0]))
-        if not any((folder / f'{stem}.bmp').exists() for stem in candidates):
-            missing.append(f'{card_type}/{cmc}/{name}')
-    print(f'{len(index)} index entries, {len(missing)} without a dithered image')
+    from .validate import validate_library
+
+    total, missing = validate_library()
+    print(f'{total} index entries, {len(missing)} without a dithered image')
     for name in missing[:50]:
         print(f'  missing: {name}')
     if len(missing) > 50:
         print(f'  ... and {len(missing) - 50} more')
     return 1 if missing else 0
+
+
+def cmd_set_admin_password(_args) -> int:
+    import getpass
+
+    from .. import auth
+
+    password = getpass.getpass('New admin password: ')
+    confirm = getpass.getpass('Repeat: ')
+    if password != confirm:
+        print('Passwords do not match.', file=sys.stderr)
+        return 1
+    auth.set_password(password)
+    print('Admin password set.')
+    return 0
 
 
 def main(argv=None) -> int:
@@ -125,6 +128,9 @@ def main(argv=None) -> int:
 
     p = sub.add_parser('validate', help='Check every index entry has a dithered image')
     p.set_defaults(func=cmd_validate)
+
+    p = sub.add_parser('set-admin-password', help='Set the Mo Admin password')
+    p.set_defaults(func=cmd_set_admin_password)
 
     args = parser.parse_args(argv)
     return args.func(args)

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { provideActiveWindow } from './composables/activeWindow'
+import AdminView from './components/admin/AdminView.vue'
 import CardSearchWindow from './components/CardSearchWindow.vue'
 import DecklistWindow from './components/DecklistWindow.vue'
 import JhoiraWindow from './components/JhoiraWindow.vue'
@@ -13,11 +14,15 @@ import WindowRow from './components/WindowRow.vue'
 // Same layout as the current app's index.html.
 provideActiveWindow('momir')
 
+// Mo Admin lives at .../admin (e.g. /v2/admin); no router needed for two views.
+const showAdmin = window.location.pathname.replace(/\/+$/, '').endsWith('/admin')
+
 const decklist = ref<InstanceType<typeof DecklistWindow> | null>(null)
 </script>
 
 <template>
-  <div class="container">
+  <AdminView v-if="showAdmin" />
+  <div v-else class="container">
     <WindowRow class="avatar-windows">
       <MomirWindow />
       <StonehewerWindow />

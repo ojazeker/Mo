@@ -14,15 +14,24 @@ SET_LIST_MAX_AGE = 24 * 3600  # refresh at most daily
 
 
 def fetch_set_list(force: bool = False) -> list[dict]:
-    """SetList entries (code, name, type, releaseDate, ...), cached in data/."""
+    """SetList entries (code, name, type, releaseDate, ...), cached in data/.
+
+    Falls back to a stale cache when MTGJSON is unreachable.
+    """
     if not force and SET_LIST_CACHE.exists():
         age = time.time() - SET_LIST_CACHE.stat().st_mtime
         if age < SET_LIST_MAX_AGE:
             cached = read_json(SET_LIST_CACHE, {})
             if cached.get('data'):
                 return cached['data']
-    resp = requests.get(f'{MTGJSON_BASE}/SetList.json', timeout=30, headers=HEADERS)
-    resp.raise_for_status()
+    try:
+        resp = requests.get(f'{MTGJSON_BASE}/SetList.json', timeout=30, headers=HEADERS)
+        resp.raise_for_status()
+    except requests.RequestException:
+        stale = read_json(SET_LIST_CACHE, {})
+        if stale.get('data'):
+            return stale['data']
+        raise
     payload = resp.json()
     write_json_atomic(SET_LIST_CACHE, payload, compact=True)
     return payload.get('data', [])

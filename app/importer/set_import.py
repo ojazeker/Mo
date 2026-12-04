@@ -112,7 +112,9 @@ def import_set(job, set_code: str, *, brightness: int = dither.DEFAULT_BRIGHTNES
                 failed_cards.append(card['name'])
 
     # ── Stage 4: tokens ──────────────────────────────────────────────────────
-    token_set_code = data.get('tokenSetCode') or data.get('code', '')
+    # Only a genuine token set: falling back to the set's own code would
+    # import regular cards as tokens (Scryfall set:<code> returns the cards).
+    token_set_code = data.get('tokenSetCode') or ''
     new_tokens, failed_tokens = _stage_tokens(job, set_code, token_set_code, brightness)
 
     # ── Stage 5: validate staging ────────────────────────────────────────────
@@ -181,6 +183,14 @@ def import_set(job, set_code: str, *, brightness: int = dither.DEFAULT_BRIGHTNES
     return summary
 
 
+def _is_token(api_card: dict) -> bool:
+    """Genuine token/emblem printings only (token sets also hold art cards etc.)."""
+    if api_card.get('layout') in ('token', 'double_faced_token', 'emblem'):
+        return True
+    type_line = api_card.get('type_line', '')
+    return 'Token' in type_line or 'Emblem' in type_line
+
+
 def _stage_tokens(job, set_code: str, token_set_code: str, brightness: int):
     """Download/dither genuinely new tokens into staging; published with the set.
 
@@ -197,7 +207,10 @@ def _stage_tokens(job, set_code: str, token_set_code: str, brightness: int):
         return [], [f'token set {token_set_code}: {e}']
 
     known_oids = {t.get('oracle_id') for t in index.load_token_data()}
-    new = [t for t in all_tokens if t.get('oracle_id') not in known_oids]
+    new = [
+        t for t in all_tokens
+        if t.get('oracle_id') not in known_oids and _is_token(t)
+    ]
     if not new:
         job.log(f'  No new tokens ({len(all_tokens)} all known)')
         return [], []
