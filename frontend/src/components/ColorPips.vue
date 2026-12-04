@@ -1,21 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
-/** W/U/B/R/G colour pips derived from a mana cost string, as in ui-helpers.js. */
-const props = defineProps<{ manaCost: string }>()
+/** W/U/B/R/G colour pips, ordered as in ui-helpers.js. */
+const props = defineProps<{ colors: string[] }>()
 
 const ORDER = ['W', 'U', 'B', 'R', 'G'] as const
 
-const colors = computed(() => {
-  const found = new Set(props.manaCost.toUpperCase().match(/[WUBRG]/g) ?? [])
+function ordered(): string[] {
+  const found = new Set(props.colors.map((c) => c.toUpperCase()))
   return ORDER.filter((c) => found.has(c))
-})
+}
 </script>
 
 <template>
-  <span v-if="colors.length" class="token-pips">
+  <span v-if="ordered().length" class="token-pips">
     <span
-      v-for="color in colors"
+      v-for="color in ordered()"
       :key="color"
       class="token-pip"
       :class="`token-pip-${color.toLowerCase()}`"

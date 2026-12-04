@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { provideActiveWindow } from './composables/activeWindow'
 import CardSearchWindow from './components/CardSearchWindow.vue'
+import TokenWindow from './components/TokenWindow.vue'
 import PlaceholderWindow from './components/PlaceholderWindow.vue'
 import WindowRow from './components/WindowRow.vue'
 
@@ -17,7 +18,7 @@ provideActiveWindow('momir')
       <PlaceholderWindow id="jhoira" title="Jhoira of the Ghitu" />
     </WindowRow>
 
-    <PlaceholderWindow id="tokens" title="Token Print" />
+    <TokenWindow />
 
     <CardSearchWindow />
 

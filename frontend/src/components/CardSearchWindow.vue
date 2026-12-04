@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
-import { cardImageUrl, printCard, searchCards, type CardSearchResult } from '../api'
+import { cardImageUrl, colorsFromManaCost, printCard, searchCards, type CardSearchResult } from '../api'
 import AlphaKeyboard from './AlphaKeyboard.vue'
 import ColorPips from './ColorPips.vue'
 import MoWindow from './MoWindow.vue'
@@ -126,7 +126,7 @@ onBeforeUnmount(() => clearTimeout(debounceTimer))
               @click="select(card)"
             >
               <div class="token-result-top">
-                <span class="token-name">{{ card.name }}<ColorPips :mana-cost="card.manaCost || ''" /></span>
+                <span class="token-name">{{ card.name }}<ColorPips :colors="colorsFromManaCost(card.manaCost || '')" /></span>
                 <span v-if="showPT(card)" class="token-pt">{{ card.power }}/{{ card.toughness }}</span>
               </div>
               <div class="token-result-top">
