@@ -31,6 +31,13 @@ Use the **Admin** button at the bottom of the main page to open settings,
 including when Mo is saved to an iOS Home Screen without an address bar.
 After login, a small Internet indicator checks whether the Pi can reach MTGJSON.
 Click it to recheck; an unreachable result can also mean MTGJSON is temporarily unavailable.
+Admin also has a **Text Print** box for addresses or other plain text (up to
+2000 characters). Line breaks are preserved; printing works offline using the
+printer's built-in font. Accented characters depend on the printer's character support.
+Select **Landscape / large text** to print a larger font rotated 90 degrees along
+the paper. Landscape labels must fit across the paper; reduce the number of
+lines if Mo reports that the label is too tall. An extra 100 blank printer pixels
+before and after the rotated image give the label longer ends.
 
 ## How it works
 

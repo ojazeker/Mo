@@ -1,8 +1,7 @@
 """Admin routes: /api/admin/... — library and import management (Phase 4).
 
 All routes except login/session require an authenticated admin session.
-The backend only ever invokes the known import pipeline with a validated
-set code; nothing here executes arbitrary input.
+Imports use validated set codes; text printing accepts plain text only.
 """
 
 from __future__ import annotations
@@ -19,6 +18,7 @@ from ..importer import jobs, mtgjson, set_import, state
 from ..importer.extract import EXCLUDED_SET_TYPES
 from ..importer.index import load_index, load_token_data
 from ..importer.validate import validate_library
+from ..printer import print_landscape_text, print_text
 
 bp = Blueprint('admin', __name__)
 
@@ -75,6 +75,31 @@ def internet_status():
             'message': 'Cannot reach MTGJSON from this device. Check internet access or try again later.',
         })
     return jsonify({'online': True, 'message': 'MTGJSON is reachable from this device.'})
+
+
+@bp.route('/api/admin/print-text', methods=['POST'])
+@require_admin
+def print_plain_text():
+    data = request.get_json(silent=True)
+    text = data.get('text') if isinstance(data, dict) else None
+    if not isinstance(text, str) or not text.strip() or len(text) > 2000:
+        return jsonify({'error': 'Enter text to print (maximum 2000 characters).'}), 400
+    landscape = data.get('landscape', False)
+    if not isinstance(landscape, bool):
+        return jsonify({'error': 'Landscape must be true or false.'}), 400
+    text = text.replace('\r\n', '\n').replace('\r', '\n')
+    if any((ord(char) < 32 and char not in '\n\t') or ord(char) == 127 for char in text):
+        return jsonify({'error': 'Text must not contain printer control characters.'}), 400
+    try:
+        if landscape:
+            print_landscape_text(text.expandtabs(4))
+        else:
+            print_text(text.expandtabs(4))
+    except ValueError as error:
+        return jsonify({'error': str(error)}), 400
+    except OSError:
+        return jsonify({'error': 'Could not print text. Check the printer connection and power.'}), 503
+    return jsonify({'success': True})
 
 
 def _nmcli_fields(line):

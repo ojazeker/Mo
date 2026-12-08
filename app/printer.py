@@ -5,7 +5,7 @@ import struct
 import importlib
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 PRINTER_WIDTH_DOTS = 384
 DEFAULT_PRINTER_BAUD = int(os.environ.get('MOMIR_PRINTER_BAUD', '9600'))
@@ -56,7 +56,11 @@ def print_image(image_path, device=PRINTER_DEVICE, card_text=None):
     if not image_path.exists():
         raise FileNotFoundError(f'Image not found: {image_path}')
 
-    img = Image.open(image_path)
+    with Image.open(image_path) as img:
+        _print_raster_image(img, device, card_text)
+
+
+def _print_raster_image(img, device=PRINTER_DEVICE, card_text=None):
     rows, height = _image_to_raster_data(img)
     width_bytes = PRINTER_WIDTH_DOTS // 8
 
@@ -77,6 +81,31 @@ def print_image(image_path, device=PRINTER_DEVICE, card_text=None):
     data += b'\n\n\n\n'
 
     _send_raw(data, device)
+
+
+def _render_landscape_text(text):
+    font = ImageFont.load_default(size=40)
+    draw = ImageDraw.Draw(Image.new('1', (1, 1)))
+    left, top, right, bottom = draw.multiline_textbbox(
+        (0, 0), text, font=font, spacing=8,
+    )
+    width, height = right - left, bottom - top
+    if height > PRINTER_WIDTH_DOTS - 32:
+        raise ValueError('Too many lines for large landscape text. Use fewer lines or normal printing.')
+    if width > 4096 - 32:
+        raise ValueError('Landscape text is too long. Split long lines or use normal printing.')
+    image = Image.new('1', (max(1, width) + 32, PRINTER_WIDTH_DOTS), 1)
+    draw = ImageDraw.Draw(image)
+    draw.multiline_text(
+        (16 - left, (PRINTER_WIDTH_DOTS - height) // 2 - top),
+        text, font=font, spacing=8, fill=0,
+    )
+    return ImageOps.expand(image.rotate(-90, expand=True), border=(0, 100, 0, 100), fill=1)
+
+
+def print_landscape_text(text, device=PRINTER_DEVICE):
+    """Print large text rotated clockwise along the paper's length."""
+    _print_raster_image(_render_landscape_text(text), device)
 
 
 def print_text(text, device=PRINTER_DEVICE):

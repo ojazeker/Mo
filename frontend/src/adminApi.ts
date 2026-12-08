@@ -99,6 +99,14 @@ export function logout(): Promise<void> {
   return request('/api/admin/logout', { method: 'POST' })
 }
 
+export function printText(text: string, landscape = false): Promise<void> {
+  return request('/api/admin/print-text', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, landscape }),
+  })
+}
+
 export function getOverview(): Promise<AdminOverview> {
   return request<AdminOverview>('/api/admin/overview')
 }
